@@ -1,0 +1,2125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BrowserSynth Additive Sequencer</title>
+  <style>
+    :root {
+      --bg-top: #120b16;
+      --bg-bottom: #05080d;
+      --panel: rgba(16, 22, 30, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.08);
+      --panel-shadow: 0 22px 48px rgba(0, 0, 0, 0.34);
+      --text: #f8f3ea;
+      --muted: #b6bcc7;
+      --accent: #fd9d4b;
+      --accent-deep: #f8662f;
+      --accent-soft: rgba(253, 157, 75, 0.18);
+      --button: rgba(255, 255, 255, 0.06);
+      --button-hover: rgba(255, 255, 255, 0.14);
+      --success: #9cf7a4;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(253, 157, 75, 0.2), transparent 32%),
+        radial-gradient(circle at bottom right, rgba(57, 122, 231, 0.18), transparent 30%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(transparent 0 94%, rgba(255, 255, 255, 0.02) 94% 100%),
+        linear-gradient(90deg, transparent 0 94%, rgba(255, 255, 255, 0.02) 94% 100%);
+      background-size: 100% 18px, 18px 100%;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.46), transparent 88%);
+    }
+
+    .shell {
+      width: min(1400px, calc(100% - 24px));
+      margin: 18px auto 28px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .hero-copy {
+      padding: 26px 28px;
+      border: 1px solid var(--panel-border);
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgba(24, 18, 28, 0.92), rgba(11, 15, 21, 0.92));
+      box-shadow: var(--panel-shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-copy::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      top: -80px;
+      right: -70px;
+      background: radial-gradient(circle, rgba(253, 157, 75, 0.22), transparent 68%);
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.26em;
+      font-size: 0.76rem;
+      color: #ffcfa3;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.2rem, 5vw, 4.3rem);
+      line-height: 0.94;
+      letter-spacing: -0.06em;
+      max-width: 10ch;
+    }
+
+    .hero-copy p {
+      position: relative;
+      margin: 16px 0 0;
+      max-width: 60ch;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+
+    .panel {
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: var(--panel-shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .transport {
+      padding: 20px;
+    }
+
+    .transport-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .export-row {
+      align-items: center;
+    }
+
+    .export-inline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .export-inline span {
+      color: var(--muted);
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+
+    .export-inline select {
+      min-width: 160px;
+    }
+
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      color: var(--text);
+      background: var(--button);
+      padding: 12px 16px;
+      transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+    }
+
+    button:hover {
+      background: var(--button-hover);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .button-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+      color: #1d0d07;
+      border-color: rgba(253, 157, 75, 0.45);
+      font-weight: 700;
+    }
+
+    .button-primary:hover {
+      background: linear-gradient(135deg, #ffb262, #ff7646);
+    }
+
+    .button-ghost {
+      background: transparent;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .status-chip {
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .status-chip strong {
+      color: var(--text);
+      font-weight: 700;
+      margin-left: 6px;
+    }
+
+    .status-chip.live strong {
+      color: var(--success);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .panel-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .module {
+      padding: 18px;
+    }
+
+    .module h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: 0.03em;
+    }
+
+    .module p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .control {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      min-width: 0;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      font-size: 0.92rem;
+    }
+
+    .control-header span:last-child {
+      color: #ffd1a1;
+      font-size: 0.82rem;
+      text-align: right;
+    }
+
+    select,
+    input[type="range"] {
+      width: 100%;
+    }
+
+    select {
+      border-radius: 12px;
+      background: rgba(4, 7, 12, 0.88);
+      color: var(--text);
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    input[type="range"] {
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(253, 157, 75, 0.55));
+      outline: none;
+      margin: 8px 0 2px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fff7ee, #ffd0a3);
+      border: 2px solid rgba(11, 15, 21, 0.7);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fff7ee, #ffd0a3);
+      border: 2px solid rgba(11, 15, 21, 0.7);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .sequencer {
+      padding: 22px;
+    }
+
+    .sequencer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .sequencer-head h2 {
+      margin: 0;
+      font-size: 1.18rem;
+      letter-spacing: 0.04em;
+    }
+
+    .sequencer-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .sequencer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .step {
+      min-height: 90px;
+      padding: 12px 10px;
+      border-radius: 18px;
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+        radial-gradient(circle at top, hsla(var(--step-hue, 20), 92%, 62%, 0.28), transparent 68%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      align-content: space-between;
+      text-align: left;
+    }
+
+    .step:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)),
+        radial-gradient(circle at top, hsla(var(--step-hue, 20), 92%, 62%, 0.33), transparent 70%);
+    }
+
+    .step[data-active="false"] {
+      opacity: 0.58;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.02)),
+        radial-gradient(circle at top, rgba(255, 255, 255, 0.03), transparent 60%);
+    }
+
+    .step[data-playing="true"] {
+      border-color: rgba(255, 231, 194, 0.94);
+      box-shadow: 0 0 0 2px rgba(255, 193, 117, 0.6), inset 0 0 18px rgba(255, 212, 157, 0.2);
+      transform: translateY(-1px);
+    }
+
+    .step-index {
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .step-note {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .step[data-active="false"] .step-note {
+      color: rgba(255, 255, 255, 0.42);
+      font-weight: 600;
+    }
+
+    .tips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .tip {
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .footer-note {
+      padding: 0 6px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1180px) {
+      .hero,
+      .panel-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .control-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .steps {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 700px) {
+      .shell {
+        width: min(100%, calc(100% - 16px));
+      }
+
+      .hero-copy,
+      .transport,
+      .sequencer,
+      .module {
+        padding: 16px;
+      }
+
+      .control-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .steps {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .sequencer-head {
+        align-items: start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Standalone browser instrument</p>
+        <h1>BrowserSynth</h1>
+        <p>
+          A self-contained additive synth with two harmonic oscillators, ADSR, multimode filter, two LFOs,
+          and a 32-step sequencer. Everything runs in this one HTML file with the Web Audio API, so it is fast
+          to load and works without any libraries or build step.
+        </p>
+      </div>
+
+      <section class="panel transport">
+        <div class="transport-grid">
+          <div class="button-row">
+            <button id="powerButton" class="button-primary">Enable Audio</button>
+            <button id="playButton">Play</button>
+            <button id="pauseButton" class="button-ghost">Pause</button>
+            <button id="stopButton" class="button-ghost">Stop</button>
+          </div>
+
+          <div class="button-row export-row">
+            <button id="exportButton">Export Loop</button>
+            <label class="export-inline" for="exportFormat">
+              <span>Format</span>
+              <select id="exportFormat">
+                <option value="wav">WAV</option>
+                <option value="mp3">MP3</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="status-strip">
+            <div class="status-chip" id="audioStatusChip">Audio<strong>sleeping</strong></div>
+            <div class="status-chip" id="transportStatusChip">Transport<strong>stopped</strong></div>
+            <div class="status-chip live" id="scaleStatusChip">Scale<strong>C minor</strong></div>
+            <div class="status-chip" id="exportStatusChip">Export<strong>wav ready</strong></div>
+          </div>
+
+          <div class="control-grid">
+            <label class="control">
+              <div class="control-header">
+                <span>BPM</span>
+                <span id="bpmValue"></span>
+              </div>
+              <input id="bpm" type="range" min="70" max="180" step="1" value="116">
+            </label>
+
+            <label class="control">
+              <div class="control-header">
+                <span>Gate</span>
+                <span id="gateValue"></span>
+              </div>
+              <input id="gate" type="range" min="25" max="95" step="1" value="72">
+            </label>
+
+            <label class="control">
+              <div class="control-header">
+                <span>Swing</span>
+                <span id="swingValue"></span>
+              </div>
+              <input id="swing" type="range" min="0" max="45" step="1" value="12">
+            </label>
+
+            <label class="control">
+              <div class="control-header">
+                <span>Master</span>
+                <span id="masterVolumeValue"></span>
+              </div>
+              <input id="masterVolume" type="range" min="0" max="100" step="1" value="78">
+            </label>
+
+            <label class="control">
+              <div class="control-header">
+                <span>Root Note</span>
+                <span>pattern transpose</span>
+              </div>
+              <select id="rootNote"></select>
+            </label>
+
+            <label class="control">
+              <div class="control-header">
+                <span>Scale</span>
+                <span>two octaves</span>
+              </div>
+              <select id="scaleType"></select>
+            </label>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel sequencer">
+      <div class="sequencer-head">
+        <div>
+          <h2>32-Step Sequencer</h2>
+          <p>Click a step to move forward through the scale. Right-click to move backwards.</p>
+        </div>
+        <div class="sequencer-actions">
+          <button id="randomButton">Randomize</button>
+          <button id="fillButton">Mirror 16 to 32</button>
+          <button id="clearButton" class="button-ghost">Clear</button>
+        </div>
+      </div>
+
+      <div class="steps" id="steps"></div>
+
+      <div class="tips">
+        <div class="tip">Each oscillator is built from additive harmonics.</div>
+        <div class="tip">Sequence values store scale degrees, so changing the key remaps the whole groove.</div>
+        <div class="tip">Audio only starts after a user gesture, which keeps page load light.</div>
+      </div>
+    </section>
+
+    <section class="panel-grid">
+      <section class="panel module">
+        <h2>Oscillator 1</h2>
+        <p>Primary harmonic layer.</p>
+        <div class="control-grid">
+          <label class="control">
+            <div class="control-header">
+              <span>Wave</span>
+              <span>harmonic profile</span>
+            </div>
+            <select id="osc1Wave"></select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Level</span>
+              <span id="osc1LevelValue"></span>
+            </div>
+            <input id="osc1Level" type="range" min="0" max="100" step="1" value="62">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Harmonics</span>
+              <span id="osc1HarmonicsValue"></span>
+            </div>
+            <input id="osc1Harmonics" type="range" min="1" max="20" step="1" value="12">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Octave</span>
+              <span id="osc1OctaveValue"></span>
+            </div>
+            <input id="osc1Octave" type="range" min="-2" max="2" step="1" value="0">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Detune</span>
+              <span id="osc1DetuneValue"></span>
+            </div>
+            <input id="osc1Detune" type="range" min="-50" max="50" step="1" value="0">
+          </label>
+        </div>
+      </section>
+
+      <section class="panel module">
+        <h2>Oscillator 2</h2>
+        <p>Secondary layer for width, octave stacking, and detune.</p>
+        <div class="control-grid">
+          <label class="control">
+            <div class="control-header">
+              <span>Wave</span>
+              <span>harmonic profile</span>
+            </div>
+            <select id="osc2Wave"></select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Level</span>
+              <span id="osc2LevelValue"></span>
+            </div>
+            <input id="osc2Level" type="range" min="0" max="100" step="1" value="48">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Harmonics</span>
+              <span id="osc2HarmonicsValue"></span>
+            </div>
+            <input id="osc2Harmonics" type="range" min="1" max="20" step="1" value="8">
+          </label>
+          <label class="control">
+            <div class="control-header">
+              <span>Octave</span>
+              <span id="osc2OctaveValue"></span>
+            </div>
+            <input id="osc2Octave" type="range" min="-2" max="2" step="1" value="1">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Detune</span>
+              <span id="osc2DetuneValue"></span>
+            </div>
+            <input id="osc2Detune" type="range" min="-50" max="50" step="1" value="7">
+          </label>
+        </div>
+      </section>
+
+      <section class="panel module">
+        <h2>Envelope and Filter</h2>
+        <p>Shape the amplitude contour and color the spectrum with a multimode filter.</p>
+        <div class="control-grid">
+          <label class="control">
+            <div class="control-header">
+              <span>Attack</span>
+              <span id="attackValue"></span>
+            </div>
+            <input id="attack" type="range" min="0.005" max="1.2" step="0.005" value="0.02">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Decay</span>
+              <span id="decayValue"></span>
+            </div>
+            <input id="decay" type="range" min="0.02" max="1.5" step="0.01" value="0.18">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Sustain</span>
+              <span id="sustainValue"></span>
+            </div>
+            <input id="sustain" type="range" min="0" max="100" step="1" value="58">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Release</span>
+              <span id="releaseValue"></span>
+            </div>
+            <input id="release" type="range" min="0.03" max="2.2" step="0.01" value="0.24">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Filter Type</span>
+              <span>multimode</span>
+            </div>
+            <select id="filterType">
+              <option value="lowpass">Low-pass</option>
+              <option value="bandpass">Band-pass</option>
+              <option value="highpass">High-pass</option>
+            </select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Cutoff</span>
+              <span id="cutoffValue"></span>
+            </div>
+            <input id="cutoff" type="range" min="0" max="100" step="1" value="68">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Resonance</span>
+              <span id="resonanceValue"></span>
+            </div>
+            <input id="resonance" type="range" min="0.1" max="18" step="0.1" value="3.5">
+          </label>
+        </div>
+      </section>
+
+      <section class="panel module">
+        <h2>LFO 1</h2>
+        <p>Low-frequency modulation for motion and movement.</p>
+        <div class="control-grid">
+          <label class="control">
+            <div class="control-header">
+              <span>Wave</span>
+              <span>modulator</span>
+            </div>
+            <select id="lfo1Wave"></select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Target</span>
+              <span>destination</span>
+            </div>
+            <select id="lfo1Target">
+              <option value="filter">Filter</option>
+              <option value="pitch">Pitch</option>
+              <option value="amp">Amp</option>
+              <option value="pan">Pan</option>
+              <option value="none">Off</option>
+            </select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Rate</span>
+              <span id="lfo1RateValue"></span>
+            </div>
+            <input id="lfo1Rate" type="range" min="0.05" max="20" step="0.05" value="4.2">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Amount</span>
+              <span id="lfo1AmountValue"></span>
+            </div>
+            <input id="lfo1Amount" type="range" min="0" max="100" step="1" value="18">
+          </label>
+        </div>
+      </section>
+
+      <section class="panel module">
+        <h2>LFO 2</h2>
+        <p>A second modulator for slower sweeps or stereo motion.</p>
+        <div class="control-grid">
+          <label class="control">
+            <div class="control-header">
+              <span>Wave</span>
+              <span>modulator</span>
+            </div>
+            <select id="lfo2Wave"></select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Target</span>
+              <span>destination</span>
+            </div>
+            <select id="lfo2Target">
+              <option value="pan">Pan</option>
+              <option value="filter">Filter</option>
+              <option value="pitch">Pitch</option>
+              <option value="amp">Amp</option>
+              <option value="none">Off</option>
+            </select>
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Rate</span>
+              <span id="lfo2RateValue"></span>
+            </div>
+            <input id="lfo2Rate" type="range" min="0.05" max="20" step="0.05" value="0.35">
+          </label>
+
+          <label class="control">
+            <div class="control-header">
+              <span>Amount</span>
+              <span id="lfo2AmountValue"></span>
+            </div>
+            <input id="lfo2Amount" type="range" min="0" max="100" step="1" value="8">
+          </label>
+        </div>
+      </section>
+
+      <section class="panel module">
+        <h2>Performance Notes</h2>
+        <p>
+          This file intentionally avoids frameworks, asset downloads, and repeated DOM work. Audio nodes are only
+          created once you interact, and voices are scheduled with a small lookahead window for stable timing.
+        </p>
+        <p class="footer-note">
+          Tip: start with both oscillators around half level, keep the filter cutoff lower for weight, and use LFO 1 on
+          pitch or filter for animation. If you want a brighter additive stack, raise the harmonics count on either oscillator.
+        </p>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const SCALE_DEFINITIONS = {
+      minor: [0, 2, 3, 5, 7, 8, 10],
+      major: [0, 2, 4, 5, 7, 9, 11],
+      dorian: [0, 2, 3, 5, 7, 9, 10],
+      phrygian: [0, 1, 3, 5, 7, 8, 10],
+      pentatonic: [0, 3, 5, 7, 10],
+      chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    };
+    const WAVE_TYPES = ["sine", "saw", "square", "triangle", "organ", "brass"];
+    const LFO_WAVES = ["sine", "triangle", "square", "sawtooth"];
+
+    const state = {
+      root: "C",
+      scale: "minor",
+      pattern: [
+        0, 2, 4, -1, 5, 4, 2, -1,
+        0, 2, 7, -1, 5, 4, 2, -1,
+        7, 9, 11, -1, 9, 7, 5, -1,
+        4, 2, 0, -1, 2, 4, 5, -1
+      ],
+      transport: {
+        bpm: 116,
+        gate: 72,
+        swing: 12,
+        currentStep: 0,
+        isPlaying: false,
+        nextNoteTime: 0,
+        timerId: null,
+        lookaheadMs: 25,
+        scheduleAheadTime: 0.15,
+        drawQueue: []
+      },
+      osc1: {
+        wave: "saw",
+        level: 62,
+        harmonics: 12,
+        octave: 0,
+        detune: 0
+      },
+      osc2: {
+        wave: "organ",
+        level: 48,
+        harmonics: 8,
+        octave: 1,
+        detune: 7
+      },
+      env: {
+        attack: 0.02,
+        decay: 0.18,
+        sustain: 58,
+        release: 0.24
+      },
+      filter: {
+        type: "lowpass",
+        cutoff: 68,
+        resonance: 3.5
+      },
+      lfos: [
+        { wave: "sine", target: "filter", rate: 4.2, amount: 18 },
+        { wave: "triangle", target: "pan", rate: 0.35, amount: 8 }
+      ],
+      masterVolume: 78
+    };
+
+    const ui = {
+      powerButton: document.getElementById("powerButton"),
+      playButton: document.getElementById("playButton"),
+      pauseButton: document.getElementById("pauseButton"),
+      stopButton: document.getElementById("stopButton"),
+      exportButton: document.getElementById("exportButton"),
+      exportFormat: document.getElementById("exportFormat"),
+      randomButton: document.getElementById("randomButton"),
+      fillButton: document.getElementById("fillButton"),
+      clearButton: document.getElementById("clearButton"),
+      steps: document.getElementById("steps"),
+      rootNote: document.getElementById("rootNote"),
+      scaleType: document.getElementById("scaleType"),
+      audioStatusChip: document.getElementById("audioStatusChip"),
+      transportStatusChip: document.getElementById("transportStatusChip"),
+      scaleStatusChip: document.getElementById("scaleStatusChip"),
+      exportStatusChip: document.getElementById("exportStatusChip")
+    };
+
+    const stepButtons = [];
+    const MP3_MIME_TYPES = ["audio/mpeg", "audio/mp3"];
+    const waveCache = new WeakMap();
+    let audio = null;
+    let drawHandle = null;
+
+    function formatPercent(value) {
+      return Math.round(value) + "%";
+    }
+
+    function formatSeconds(value) {
+      return (value < 0.1 ? value.toFixed(3) : value.toFixed(2)) + "s";
+    }
+
+    function formatRate(value) {
+      return (value < 1 ? value.toFixed(2) : value.toFixed(1)) + " Hz";
+    }
+
+    function formatDetune(value) {
+      const rounded = Math.round(value);
+      return (rounded > 0 ? "+" : "") + rounded + " ct";
+    }
+
+    function formatOctave(value) {
+      return (value > 0 ? "+" : "") + value + " oct";
+    }
+
+    function formatHarmonics(value) {
+      return Math.round(value) + " partials";
+    }
+
+    function cutoffToHz(sliderValue) {
+      const min = 70;
+      const max = 12000;
+      return min * Math.pow(max / min, sliderValue / 100);
+    }
+
+    function formatCutoff(sliderValue) {
+      const hz = cutoffToHz(sliderValue);
+      return hz >= 1000 ? (hz / 1000).toFixed(2) + " kHz" : Math.round(hz) + " Hz";
+    }
+
+    function midiToFrequency(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function midiToLabel(midi) {
+      const noteName = NOTE_NAMES[midi % 12];
+      const octave = Math.floor(midi / 12) - 1;
+      return noteName + octave;
+    }
+
+    function getNotePool() {
+      const intervals = SCALE_DEFINITIONS[state.scale];
+      const rootMidi = 48 + NOTE_NAMES.indexOf(state.root);
+      const pool = [];
+
+      for (let octave = 0; octave < 2; octave += 1) {
+        for (const interval of intervals) {
+          pool.push(rootMidi + interval + octave * 12);
+        }
+      }
+
+      pool.push(rootMidi + 24);
+      return pool;
+    }
+
+    function normalizePatternToScale() {
+      const poolLength = getNotePool().length;
+      state.pattern = state.pattern.map((value) => (value < 0 ? -1 : value % poolLength));
+    }
+
+    function currentScaleLabel() {
+      return state.root + " " + state.scale;
+    }
+
+    function setChipText(element, label, value, isLive) {
+      element.classList.toggle("live", Boolean(isLive));
+      element.innerHTML = label + "<strong>" + value + "</strong>";
+    }
+
+    function populateSelect(select, values, formatter = (value) => value) {
+      const fragment = document.createDocumentFragment();
+      values.forEach((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = formatter(value);
+        fragment.appendChild(option);
+      });
+      select.appendChild(fragment);
+    }
+
+    function buildSteps() {
+      const fragment = document.createDocumentFragment();
+
+      for (let index = 0; index < 32; index += 1) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "step";
+        button.dataset.index = String(index);
+        button.innerHTML = `
+          <span class="step-index">${String(index + 1).padStart(2, "0")}</span>
+          <span class="step-note"></span>
+        `;
+        fragment.appendChild(button);
+        stepButtons.push(button);
+      }
+
+      ui.steps.appendChild(fragment);
+      renderPattern();
+    }
+
+    function renderStep(index) {
+      const button = stepButtons[index];
+      const value = state.pattern[index];
+      const noteEl = button.querySelector(".step-note");
+      const pool = getNotePool();
+      const isActive = value >= 0;
+      const normalizedValue = isActive ? value % pool.length : -1;
+      const hue = isActive ? 16 + (normalizedValue / Math.max(pool.length - 1, 1)) * 120 : 0;
+
+      button.style.setProperty("--step-hue", hue.toFixed(2));
+      button.dataset.active = String(isActive);
+      noteEl.textContent = isActive ? midiToLabel(pool[normalizedValue]) : "Rest";
+    }
+
+    function renderPattern() {
+      stepButtons.forEach((_, index) => renderStep(index));
+    }
+
+    function highlightStep(index) {
+      stepButtons.forEach((button, buttonIndex) => {
+        button.dataset.playing = String(index === buttonIndex && state.transport.isPlaying);
+      });
+    }
+
+    function updateScaleChip() {
+      setChipText(ui.scaleStatusChip, "Scale", currentScaleLabel(), true);
+    }
+    function cycleStep(index, direction) {
+      const poolLength = getNotePool().length;
+      const currentValue = state.pattern[index];
+      let nextValue;
+
+      if (direction > 0) {
+        nextValue = currentValue < 0 ? 0 : currentValue + 1;
+        if (nextValue >= poolLength) {
+          nextValue = -1;
+        }
+      } else {
+        nextValue = currentValue < 0 ? poolLength - 1 : currentValue - 1;
+        if (nextValue < 0) {
+          nextValue = -1;
+        }
+      }
+
+      state.pattern[index] = nextValue;
+      renderStep(index);
+      previewStep(index);
+    }
+
+    function clearPattern() {
+      state.pattern = Array(32).fill(-1);
+      renderPattern();
+    }
+
+    function randomizePattern() {
+      const poolLength = getNotePool().length;
+      state.pattern = state.pattern.map(() => {
+        if (Math.random() < 0.34) {
+          return -1;
+        }
+
+        return Math.floor(Math.random() * poolLength);
+      });
+      renderPattern();
+    }
+
+    function mirrorPattern() {
+      for (let index = 16; index < 32; index += 1) {
+        state.pattern[index] = state.pattern[index - 16];
+      }
+      renderPattern();
+    }
+
+    function bindRange(id, initialValue, formatter, onChange) {
+      const input = document.getElementById(id);
+      const output = document.getElementById(id + "Value");
+
+      function sync() {
+        output.textContent = formatter(Number(input.value));
+      }
+
+      input.value = String(initialValue);
+      sync();
+      input.addEventListener("input", () => {
+        const numericValue = Number(input.value);
+        sync();
+        onChange(numericValue);
+      });
+    }
+
+    function bindSelect(id, initialValue, onChange) {
+      const input = document.getElementById(id);
+      input.value = initialValue;
+      input.addEventListener("change", () => onChange(input.value));
+    }
+
+    function lfoAmountToDepth(target, amount) {
+      const normalized = amount / 100;
+
+      switch (target) {
+        case "pitch":
+          return normalized * 220;
+        case "filter":
+          return normalized * 1600;
+        case "amp":
+          return normalized * 0.75;
+        case "pan":
+          return normalized;
+        default:
+          return 0;
+      }
+    }
+
+    function getSupportedMp3MimeType() {
+      if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== "function") {
+        return "";
+      }
+
+      return MP3_MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+    }
+
+    function setExportStatus(value, isLive) {
+      setChipText(ui.exportStatusChip, "Export", value, isLive);
+    }
+
+    function updateExportUi() {
+      const mp3MimeType = getSupportedMp3MimeType();
+      const mp3Option = ui.exportFormat.querySelector('option[value="mp3"]');
+
+      if (mp3Option) {
+        mp3Option.textContent = mp3MimeType ? "MP3" : "MP3 (browser support)";
+      }
+
+      if (ui.exportFormat.value === "mp3" && !mp3MimeType) {
+        setExportStatus("mp3 unavailable", false);
+        return;
+      }
+
+      setExportStatus(ui.exportFormat.value + " ready", true);
+    }
+
+    function getWaveCacheForContext(context) {
+      let cache = waveCache.get(context);
+
+      if (!cache) {
+        cache = new Map();
+        waveCache.set(context, cache);
+      }
+
+      return cache;
+    }
+
+    function getPeriodicWaveForContext(context, type, harmonics) {
+      const cache = getWaveCacheForContext(context);
+      const key = type + "|" + harmonics;
+
+      if (cache.has(key)) {
+        return cache.get(key);
+      }
+
+      const real = new Float32Array(harmonics + 1);
+      const imag = new Float32Array(harmonics + 1);
+
+      for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
+        imag[harmonic] = harmonicWeight(type, harmonic);
+      }
+
+      const wave = context.createPeriodicWave(real, imag, { disableNormalization: false });
+      cache.set(key, wave);
+      return wave;
+    }
+
+    function createMasterChain(context, destination) {
+      const masterGain = context.createGain();
+      const compressor = context.createDynamicsCompressor();
+
+      masterGain.gain.value = state.masterVolume / 100;
+      compressor.threshold.value = -12;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 3;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.18;
+
+      masterGain.connect(compressor);
+      compressor.connect(destination);
+
+      return { masterGain, compressor };
+    }
+
+    function createLfoNodes(context, stopTime) {
+      return state.lfos.map((lfoState) => {
+        const oscillator = context.createOscillator();
+        const amountGain = context.createGain();
+
+        oscillator.type = lfoState.wave;
+        oscillator.frequency.value = lfoState.rate;
+        oscillator.connect(amountGain);
+        amountGain.gain.value = lfoAmountToDepth(lfoState.target, lfoState.amount);
+        oscillator.start(0);
+
+        if (typeof stopTime === "number") {
+          oscillator.stop(stopTime);
+        }
+
+        return { oscillator, amountGain };
+      });
+    }
+
+    async function ensureAudio() {
+      if (audio) {
+        if (audio.context.state === "suspended") {
+          await audio.context.resume();
+        }
+        setChipText(ui.audioStatusChip, "Audio", "ready", true);
+        ui.powerButton.textContent = "Audio Ready";
+        return audio;
+      }
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        setChipText(ui.audioStatusChip, "Audio", "unsupported", false);
+        throw new Error("Web Audio API is not supported in this browser.");
+      }
+
+      const context = new AudioContextClass({ latencyHint: "interactive" });
+      const { masterGain, compressor } = createMasterChain(context, context.destination);
+
+      audio = {
+        context,
+        masterGain,
+        compressor,
+        voices: [],
+        lfos: createLfoNodes(context)
+      };
+
+      state.lfos.forEach((lfoState, index) => applyLfoSettings(index, lfoState));
+
+      if (!drawHandle) {
+        drawTransport();
+      }
+
+      setChipText(ui.audioStatusChip, "Audio", "ready", true);
+      ui.powerButton.textContent = "Audio Ready";
+      return audio;
+    }
+
+    function harmonicWeight(type, harmonic) {
+      switch (type) {
+        case "sine":
+          return harmonic === 1 ? 1 : 0;
+        case "saw":
+          return 1 / harmonic;
+        case "square":
+          return harmonic % 2 === 1 ? 1 / harmonic : 0;
+        case "triangle":
+          if (harmonic % 2 === 0) {
+            return 0;
+          }
+          return (harmonic % 4 === 1 ? 1 : -1) / (harmonic * harmonic);
+        case "organ":
+          return 1 / Math.pow(harmonic, 0.92) * (harmonic % 2 === 0 ? 0.82 : 1);
+        case "brass":
+          return 0.95 / Math.pow(harmonic, 0.62) * Math.exp(-(harmonic - 1) / 12);
+        default:
+          return 1 / harmonic;
+      }
+    }
+
+    function getPeriodicWave(type, harmonics) {
+      return getPeriodicWaveForContext(audio.context, type, harmonics);
+    }
+
+    function getReleaseLevel(velocity, startTime, releaseTime) {
+      const attackEnd = startTime + state.env.attack;
+      const decayEnd = attackEnd + state.env.decay;
+      const sustainLevel = velocity * (state.env.sustain / 100);
+
+      if (releaseTime <= startTime) {
+        return 0.0001;
+      }
+      if (releaseTime < attackEnd) {
+        const attackProgress = (releaseTime - startTime) / Math.max(state.env.attack, 0.0001);
+        return Math.max(0.0001, velocity * attackProgress);
+      }
+      if (releaseTime < decayEnd) {
+        const decayProgress = (releaseTime - attackEnd) / Math.max(state.env.decay, 0.0001);
+        return velocity + (sustainLevel - velocity) * decayProgress;
+      }
+      return Math.max(0.0001, sustainLevel);
+    }
+
+    function scheduleEnvelope(gainParam, velocity, startTime, noteDuration) {
+      const attackEnd = startTime + state.env.attack;
+      const decayEnd = attackEnd + state.env.decay;
+      const releaseStart = startTime + noteDuration;
+      const sustainLevel = Math.max(0.0001, velocity * (state.env.sustain / 100));
+      const releaseLevel = getReleaseLevel(velocity, startTime, releaseStart);
+
+      gainParam.cancelScheduledValues(startTime);
+      gainParam.setValueAtTime(0.0001, startTime);
+      gainParam.linearRampToValueAtTime(Math.max(0.0001, velocity), attackEnd);
+      gainParam.linearRampToValueAtTime(sustainLevel, decayEnd);
+      gainParam.setValueAtTime(releaseLevel, releaseStart);
+      gainParam.linearRampToValueAtTime(0.0001, releaseStart + state.env.release);
+    }
+
+    function applyOscillatorSettings(voice, key) {
+      const settings = state[key];
+      const oscillator = voice[key];
+      const output = voice[key + "Gain"];
+      const frequency = voice.baseFrequency * Math.pow(2, settings.octave);
+
+      oscillator.setPeriodicWave(getPeriodicWave(settings.wave, settings.harmonics));
+      oscillator.frequency.setTargetAtTime(frequency, audio.context.currentTime, 0.01);
+      oscillator.detune.setTargetAtTime(settings.detune, audio.context.currentTime, 0.01);
+      output.gain.setTargetAtTime(settings.level / 100, audio.context.currentTime, 0.01);
+    }
+
+    function applyFilterSettings(voice) {
+      voice.filter.type = state.filter.type;
+      voice.filter.frequency.setTargetAtTime(cutoffToHz(state.filter.cutoff), audio.context.currentTime, 0.015);
+      voice.filter.Q.setTargetAtTime(state.filter.resonance, audio.context.currentTime, 0.015);
+    }
+
+    function refreshLiveVoices() {
+      if (!audio) {
+        return;
+      }
+
+      audio.voices.forEach((voice) => {
+        applyOscillatorSettings(voice, "osc1");
+        applyOscillatorSettings(voice, "osc2");
+        applyFilterSettings(voice);
+      });
+
+      refreshLfoRouting();
+    }
+
+    function applyLfoSettings(index, lfoState) {
+      if (!audio) {
+        return;
+      }
+
+      const lfo = audio.lfos[index];
+      lfo.oscillator.type = lfoState.wave;
+      lfo.oscillator.frequency.setTargetAtTime(lfoState.rate, audio.context.currentTime, 0.01);
+      lfo.amountGain.gain.setTargetAtTime(
+        lfoAmountToDepth(lfoState.target, lfoState.amount),
+        audio.context.currentTime,
+        0.01
+      );
+      refreshLfoRouting();
+    }
+
+    function connectLfoToVoice(lfoNode, target, voice) {
+      switch (target) {
+        case "pitch":
+          lfoNode.amountGain.connect(voice.osc1.detune);
+          lfoNode.amountGain.connect(voice.osc2.detune);
+          break;
+        case "filter":
+          lfoNode.amountGain.connect(voice.filter.detune);
+          break;
+        case "amp":
+          lfoNode.amountGain.connect(voice.ampMod.gain);
+          break;
+        case "pan":
+          lfoNode.amountGain.connect(voice.pan.pan);
+          break;
+        default:
+          break;
+      }
+    }
+
+    function refreshLfoRouting() {
+      if (!audio) {
+        return;
+      }
+
+      audio.lfos.forEach((lfoNode, index) => {
+        lfoNode.amountGain.disconnect();
+        lfoNode.amountGain.gain.setTargetAtTime(
+          lfoAmountToDepth(state.lfos[index].target, state.lfos[index].amount),
+          audio.context.currentTime,
+          0.01
+        );
+
+        if (state.lfos[index].target === "none") {
+          return;
+        }
+
+        audio.voices.forEach((voice) => connectLfoToVoice(lfoNode, state.lfos[index].target, voice));
+      });
+    }
+
+    function removeVoice(voice) {
+      if (!audio) {
+        return;
+      }
+
+      const index = audio.voices.indexOf(voice);
+      if (index >= 0) {
+        audio.voices.splice(index, 1);
+      }
+
+      try {
+        voice.osc1.disconnect();
+        voice.osc2.disconnect();
+        voice.osc1Gain.disconnect();
+        voice.osc2Gain.disconnect();
+        voice.filter.disconnect();
+        voice.output.disconnect();
+        voice.ampMod.disconnect();
+        voice.pan.disconnect();
+      } catch (error) {
+        console.warn(error);
+      }
+
+      refreshLfoRouting();
+    }
+
+    function createVoiceGraph(context, destination, midi) {
+      const baseFrequency = midiToFrequency(midi);
+      const osc1 = context.createOscillator();
+      const osc2 = context.createOscillator();
+      const osc1Gain = context.createGain();
+      const osc2Gain = context.createGain();
+      const filter = context.createBiquadFilter();
+      const output = context.createGain();
+      const ampMod = context.createGain();
+      const pan = context.createStereoPanner();
+
+      osc1.connect(osc1Gain);
+      osc2.connect(osc2Gain);
+      osc1Gain.connect(filter);
+      osc2Gain.connect(filter);
+      filter.connect(output);
+      output.connect(ampMod);
+      ampMod.connect(pan);
+      pan.connect(destination);
+
+      ampMod.gain.value = 1;
+      pan.pan.value = 0;
+
+      return {
+        baseFrequency,
+        osc1,
+        osc2,
+        osc1Gain,
+        osc2Gain,
+        filter,
+        output,
+        ampMod,
+        pan
+      };
+    }
+
+    function configureVoice(voice, context, startTime, velocity, noteDuration, lfoNodes) {
+      ["osc1", "osc2"].forEach((key) => {
+        const settings = state[key];
+        const oscillator = voice[key];
+        const output = voice[key + "Gain"];
+        const frequency = voice.baseFrequency * Math.pow(2, settings.octave);
+
+        oscillator.setPeriodicWave(getPeriodicWaveForContext(context, settings.wave, settings.harmonics));
+        oscillator.frequency.setValueAtTime(frequency, startTime);
+        oscillator.detune.setValueAtTime(settings.detune, startTime);
+        output.gain.setValueAtTime(settings.level / 100, startTime);
+      });
+
+      voice.filter.type = state.filter.type;
+      voice.filter.frequency.setValueAtTime(cutoffToHz(state.filter.cutoff), startTime);
+      voice.filter.Q.setValueAtTime(state.filter.resonance, startTime);
+
+      scheduleEnvelope(voice.output.gain, velocity, startTime, noteDuration);
+
+      if (Array.isArray(lfoNodes)) {
+        lfoNodes.forEach((lfoNode, index) => {
+          if (state.lfos[index].target !== "none") {
+            connectLfoToVoice(lfoNode, state.lfos[index].target, voice);
+          }
+        });
+      }
+
+      voice.osc1.start(startTime);
+      voice.osc2.start(startTime);
+
+      const stopTime = startTime + noteDuration + state.env.release + 0.08;
+      voice.osc1.stop(stopTime);
+      voice.osc2.stop(stopTime);
+      return stopTime;
+    }
+
+    function scheduleVoiceForContext(context, destination, lfoNodes, midi, velocity, startTime, noteDuration) {
+      const voice = createVoiceGraph(context, destination, midi);
+      configureVoice(voice, context, startTime, velocity, noteDuration, lfoNodes);
+      return voice;
+    }
+
+    function createVoice(midi, velocity, startTime, noteDuration) {
+      if (!audio) {
+        return null;
+      }
+
+      const context = audio.context;
+      const voice = createVoiceGraph(context, audio.masterGain, midi);
+      const stopTime = configureVoice(voice, context, startTime, velocity, noteDuration, null);
+
+      audio.voices.push(voice);
+      refreshLfoRouting();
+
+      const cleanupDelay = Math.max(0, (stopTime - context.currentTime) * 1000 + 120);
+      window.setTimeout(() => removeVoice(voice), cleanupDelay);
+      return voice;
+    }
+    function previewStep(index) {
+      if (!audio) {
+        return;
+      }
+
+      const degree = state.pattern[index];
+      if (degree < 0) {
+        return;
+      }
+
+      const pool = getNotePool();
+      const midi = pool[degree % pool.length];
+      createVoice(midi, 0.54, audio.context.currentTime + 0.01, 0.18);
+    }
+
+    function getStepDuration() {
+      const quarter = 60 / state.transport.bpm;
+      const sixteenth = quarter / 4;
+      return sixteenth * (state.transport.gate / 100);
+    }
+
+    function nextStepDelta(stepIndex) {
+      const quarter = 60 / state.transport.bpm;
+      const sixteenth = quarter / 4;
+      const swingOffset = sixteenth * 0.33 * (state.transport.swing / 100);
+      return stepIndex % 2 === 0 ? sixteenth - swingOffset : sixteenth + swingOffset;
+    }
+
+    function getPatternDuration() {
+      let duration = 0;
+
+      for (let stepIndex = 0; stepIndex < 32; stepIndex += 1) {
+        duration += nextStepDelta(stepIndex);
+      }
+
+      return duration;
+    }
+
+    async function renderSequenceBuffer() {
+      const OfflineContextClass = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+
+      if (!OfflineContextClass) {
+        throw new Error("Offline rendering is not supported in this browser.");
+      }
+
+      const sampleRate = 44100;
+      const leadIn = 0.03;
+      const tail = Math.max(0.5, state.env.release + 0.3);
+      const totalDuration = leadIn + getPatternDuration() + tail;
+      const frameCount = Math.ceil(totalDuration * sampleRate);
+      const context = new OfflineContextClass(2, frameCount, sampleRate);
+      const master = createMasterChain(context, context.destination);
+      const lfoNodes = createLfoNodes(context, totalDuration);
+      const pool = getNotePool();
+      let stepTime = leadIn;
+
+      for (let stepIndex = 0; stepIndex < 32; stepIndex += 1) {
+        const degree = state.pattern[stepIndex];
+
+        if (degree >= 0) {
+          const midi = pool[degree % pool.length];
+          scheduleVoiceForContext(context, master.masterGain, lfoNodes, midi, 0.78, stepTime, getStepDuration());
+        }
+
+        stepTime += nextStepDelta(stepIndex);
+      }
+
+      return context.startRendering();
+    }
+
+    function audioBufferToWavBlob(audioBuffer) {
+      const channelCount = audioBuffer.numberOfChannels;
+      const frameCount = audioBuffer.length;
+      const interleaved = new Float32Array(frameCount * channelCount);
+      const buffer = new ArrayBuffer(44 + interleaved.length * 2);
+      const view = new DataView(buffer);
+      let offset = 0;
+
+      function writeString(value) {
+        for (let index = 0; index < value.length; index += 1) {
+          view.setUint8(offset + index, value.charCodeAt(index));
+        }
+        offset += value.length;
+      }
+
+      for (let channel = 0; channel < channelCount; channel += 1) {
+        const channelData = audioBuffer.getChannelData(channel);
+
+        for (let sampleIndex = 0; sampleIndex < frameCount; sampleIndex += 1) {
+          interleaved[sampleIndex * channelCount + channel] = channelData[sampleIndex];
+        }
+      }
+
+      writeString("RIFF");
+      view.setUint32(offset, 36 + interleaved.length * 2, true);
+      offset += 4;
+      writeString("WAVE");
+      writeString("fmt ");
+      view.setUint32(offset, 16, true);
+      offset += 4;
+      view.setUint16(offset, 1, true);
+      offset += 2;
+      view.setUint16(offset, channelCount, true);
+      offset += 2;
+      view.setUint32(offset, audioBuffer.sampleRate, true);
+      offset += 4;
+      view.setUint32(offset, audioBuffer.sampleRate * channelCount * 2, true);
+      offset += 4;
+      view.setUint16(offset, channelCount * 2, true);
+      offset += 2;
+      view.setUint16(offset, 16, true);
+      offset += 2;
+      writeString("data");
+      view.setUint32(offset, interleaved.length * 2, true);
+      offset += 4;
+
+      for (let index = 0; index < interleaved.length; index += 1) {
+        const sample = Math.max(-1, Math.min(1, interleaved[index]));
+        view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true);
+        offset += 2;
+      }
+
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function wait(ms) {
+      return new Promise((resolve) => window.setTimeout(resolve, ms));
+    }
+
+    async function renderMp3Blob(audioBuffer) {
+      const mimeType = getSupportedMp3MimeType();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+
+      if (!mimeType || !AudioContextClass || !window.MediaRecorder) {
+        throw new Error("MP3 export is not available in this browser. WAV export works everywhere here.");
+      }
+
+      const context = new AudioContextClass({ latencyHint: "playback" });
+      const source = context.createBufferSource();
+      const mediaDestination = context.createMediaStreamDestination();
+      const silentGain = context.createGain();
+      const chunks = [];
+
+      source.buffer = audioBuffer;
+      silentGain.gain.value = 0;
+      source.connect(mediaDestination);
+      source.connect(silentGain);
+      silentGain.connect(context.destination);
+
+      const recorder = new MediaRecorder(mediaDestination.stream, { mimeType });
+      const stopped = new Promise((resolve, reject) => {
+        recorder.onerror = (event) => reject(event.error || new Error("MP3 export failed."));
+        recorder.onstop = resolve;
+      });
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size) {
+          chunks.push(event.data);
+        }
+      };
+
+      recorder.start();
+      await context.resume();
+      source.start();
+      await new Promise((resolve) => {
+        source.onended = resolve;
+      });
+      await wait(150);
+      recorder.stop();
+      await stopped;
+      await context.close();
+
+      if (!chunks.length) {
+        throw new Error("The browser did not return MP3 data.");
+      }
+
+      return new Blob(chunks, { type: mimeType });
+    }
+
+    function getExportFileName(extension) {
+      return [
+        "BrowserSynth",
+        state.root.replace("#", "sharp"),
+        state.scale,
+        Math.round(state.transport.bpm) + "bpm"
+      ].join("-") + "." + extension;
+    }
+
+    function downloadBlob(blob, extension) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = getExportFileName(extension);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    async function exportSequence() {
+      const format = ui.exportFormat.value;
+
+      if (format === "mp3" && !getSupportedMp3MimeType()) {
+        setExportStatus("mp3 unavailable", false);
+        throw new Error("MP3 export is not available in this browser. Use WAV here or open the page in a browser with native MP3 recording support.");
+      }
+
+      ui.exportButton.disabled = true;
+      ui.exportFormat.disabled = true;
+      ui.exportButton.textContent = format === "wav" ? "Rendering..." : "Encoding...";
+      setExportStatus(format === "wav" ? "rendering wav" : "rendering mp3", false);
+
+      try {
+        const renderedBuffer = await renderSequenceBuffer();
+        let blob;
+
+        if (format === "wav") {
+          blob = audioBufferToWavBlob(renderedBuffer);
+        } else {
+          setExportStatus("encoding mp3", false);
+          blob = await renderMp3Blob(renderedBuffer);
+        }
+
+        downloadBlob(blob, format);
+        setExportStatus("saved " + format, true);
+      } finally {
+        ui.exportButton.disabled = false;
+        ui.exportFormat.disabled = false;
+        ui.exportButton.textContent = "Export Loop";
+      }
+    }
+
+    function scheduleStep(stepIndex, time) {
+      state.transport.drawQueue.push({ stepIndex, time });
+
+      const degree = state.pattern[stepIndex];
+      if (degree < 0) {
+        return;
+      }
+
+      const pool = getNotePool();
+      const midi = pool[degree % pool.length];
+      createVoice(midi, 0.78, time, getStepDuration());
+    }
+
+    function advanceStep() {
+      const delta = nextStepDelta(state.transport.currentStep);
+      state.transport.nextNoteTime += delta;
+      state.transport.currentStep = (state.transport.currentStep + 1) % 32;
+    }
+
+    function scheduler() {
+      if (!audio || !state.transport.isPlaying) {
+        return;
+      }
+
+      while (state.transport.nextNoteTime < audio.context.currentTime + state.transport.scheduleAheadTime) {
+        scheduleStep(state.transport.currentStep, state.transport.nextNoteTime);
+        advanceStep();
+      }
+    }
+
+    function startScheduler() {
+      if (state.transport.timerId !== null) {
+        window.clearInterval(state.transport.timerId);
+      }
+      state.transport.timerId = window.setInterval(scheduler, state.transport.lookaheadMs);
+    }
+
+    function stopScheduler() {
+      if (state.transport.timerId !== null) {
+        window.clearInterval(state.transport.timerId);
+        state.transport.timerId = null;
+      }
+    }
+
+    async function playTransport() {
+      const engine = await ensureAudio();
+      if (state.transport.isPlaying) {
+        return;
+      }
+
+      await engine.context.resume();
+      state.transport.drawQueue.length = 0;
+      state.transport.isPlaying = true;
+      state.transport.nextNoteTime = engine.context.currentTime + 0.05;
+      startScheduler();
+      setChipText(ui.transportStatusChip, "Transport", "playing", true);
+    }
+
+    function pauseTransport() {
+      state.transport.isPlaying = false;
+      state.transport.drawQueue.length = 0;
+      stopScheduler();
+      setChipText(ui.transportStatusChip, "Transport", "paused", false);
+      highlightStep(-1);
+    }
+
+    function stopTransport() {
+      pauseTransport();
+      state.transport.currentStep = 0;
+      state.transport.drawQueue.length = 0;
+      setChipText(ui.transportStatusChip, "Transport", "stopped", false);
+
+      if (!audio) {
+        return;
+      }
+
+      const now = audio.context.currentTime;
+      audio.voices.slice().forEach((voice) => {
+        try {
+          voice.output.gain.cancelScheduledValues(now);
+          voice.output.gain.setTargetAtTime(0.0001, now, 0.01);
+          voice.osc1.stop(now + 0.03);
+          voice.osc2.stop(now + 0.03);
+        } catch (error) {
+          console.warn(error);
+        }
+      });
+    }
+
+    function drawTransport() {
+      if (audio) {
+        while (state.transport.drawQueue.length && state.transport.drawQueue[0].time <= audio.context.currentTime) {
+          const next = state.transport.drawQueue.shift();
+          highlightStep(next.stepIndex);
+        }
+
+        if (!state.transport.isPlaying && state.transport.drawQueue.length === 0) {
+          highlightStep(-1);
+        }
+      }
+
+      drawHandle = window.requestAnimationFrame(drawTransport);
+    }
+
+    function setupControls() {
+      populateSelect(ui.rootNote, NOTE_NAMES);
+      populateSelect(ui.scaleType, Object.keys(SCALE_DEFINITIONS), (value) => value[0].toUpperCase() + value.slice(1));
+      populateSelect(document.getElementById("osc1Wave"), WAVE_TYPES, (value) => value[0].toUpperCase() + value.slice(1));
+      populateSelect(document.getElementById("osc2Wave"), WAVE_TYPES, (value) => value[0].toUpperCase() + value.slice(1));
+      populateSelect(document.getElementById("lfo1Wave"), LFO_WAVES, (value) => value[0].toUpperCase() + value.slice(1));
+      populateSelect(document.getElementById("lfo2Wave"), LFO_WAVES, (value) => value[0].toUpperCase() + value.slice(1));
+
+      bindSelect("rootNote", state.root, (value) => {
+        state.root = value;
+        normalizePatternToScale();
+        renderPattern();
+        updateScaleChip();
+      });
+
+      bindSelect("scaleType", state.scale, (value) => {
+        state.scale = value;
+        normalizePatternToScale();
+        renderPattern();
+        updateScaleChip();
+      });
+
+      bindRange("bpm", state.transport.bpm, (value) => Math.round(value) + " BPM", (value) => {
+        state.transport.bpm = value;
+      });
+      bindRange("gate", state.transport.gate, formatPercent, (value) => {
+        state.transport.gate = value;
+      });
+      bindRange("swing", state.transport.swing, formatPercent, (value) => {
+        state.transport.swing = value;
+      });
+      bindRange("masterVolume", state.masterVolume, formatPercent, (value) => {
+        state.masterVolume = value;
+        if (audio) {
+          audio.masterGain.gain.setTargetAtTime(value / 100, audio.context.currentTime, 0.01);
+        }
+      });
+
+      bindSelect("osc1Wave", state.osc1.wave, (value) => {
+        state.osc1.wave = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc1Level", state.osc1.level, formatPercent, (value) => {
+        state.osc1.level = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc1Harmonics", state.osc1.harmonics, formatHarmonics, (value) => {
+        state.osc1.harmonics = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc1Octave", state.osc1.octave, formatOctave, (value) => {
+        state.osc1.octave = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc1Detune", state.osc1.detune, formatDetune, (value) => {
+        state.osc1.detune = value;
+        refreshLiveVoices();
+      });
+
+      bindSelect("osc2Wave", state.osc2.wave, (value) => {
+        state.osc2.wave = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc2Level", state.osc2.level, formatPercent, (value) => {
+        state.osc2.level = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc2Harmonics", state.osc2.harmonics, formatHarmonics, (value) => {
+        state.osc2.harmonics = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc2Octave", state.osc2.octave, formatOctave, (value) => {
+        state.osc2.octave = value;
+        refreshLiveVoices();
+      });
+      bindRange("osc2Detune", state.osc2.detune, formatDetune, (value) => {
+        state.osc2.detune = value;
+        refreshLiveVoices();
+      });
+
+      bindRange("attack", state.env.attack, formatSeconds, (value) => {
+        state.env.attack = value;
+      });
+      bindRange("decay", state.env.decay, formatSeconds, (value) => {
+        state.env.decay = value;
+      });
+      bindRange("sustain", state.env.sustain, formatPercent, (value) => {
+        state.env.sustain = value;
+      });
+      bindRange("release", state.env.release, formatSeconds, (value) => {
+        state.env.release = value;
+      });
+
+      bindSelect("filterType", state.filter.type, (value) => {
+        state.filter.type = value;
+        refreshLiveVoices();
+      });
+      bindRange("cutoff", state.filter.cutoff, formatCutoff, (value) => {
+        state.filter.cutoff = value;
+        refreshLiveVoices();
+      });
+      bindRange("resonance", state.filter.resonance, (value) => value.toFixed(1) + " Q", (value) => {
+        state.filter.resonance = value;
+        refreshLiveVoices();
+      });
+
+      bindSelect("lfo1Wave", state.lfos[0].wave, (value) => {
+        state.lfos[0].wave = value;
+        applyLfoSettings(0, state.lfos[0]);
+      });
+      bindSelect("lfo1Target", state.lfos[0].target, (value) => {
+        state.lfos[0].target = value;
+        applyLfoSettings(0, state.lfos[0]);
+      });
+      bindRange("lfo1Rate", state.lfos[0].rate, formatRate, (value) => {
+        state.lfos[0].rate = value;
+        applyLfoSettings(0, state.lfos[0]);
+      });
+      bindRange("lfo1Amount", state.lfos[0].amount, formatPercent, (value) => {
+        state.lfos[0].amount = value;
+        applyLfoSettings(0, state.lfos[0]);
+      });
+
+      bindSelect("lfo2Wave", state.lfos[1].wave, (value) => {
+        state.lfos[1].wave = value;
+        applyLfoSettings(1, state.lfos[1]);
+      });
+      bindSelect("lfo2Target", state.lfos[1].target, (value) => {
+        state.lfos[1].target = value;
+        applyLfoSettings(1, state.lfos[1]);
+      });
+      bindRange("lfo2Rate", state.lfos[1].rate, formatRate, (value) => {
+        state.lfos[1].rate = value;
+        applyLfoSettings(1, state.lfos[1]);
+      });
+      bindRange("lfo2Amount", state.lfos[1].amount, formatPercent, (value) => {
+        state.lfos[1].amount = value;
+        applyLfoSettings(1, state.lfos[1]);
+      });
+
+      bindSelect("exportFormat", "wav", () => {
+        updateExportUi();
+      });
+
+      ui.steps.addEventListener("click", (event) => {
+        const button = event.target.closest(".step");
+        if (!button) {
+          return;
+        }
+        cycleStep(Number(button.dataset.index), 1);
+      });
+
+      ui.steps.addEventListener("contextmenu", (event) => {
+        const button = event.target.closest(".step");
+        if (!button) {
+          return;
+        }
+        event.preventDefault();
+        cycleStep(Number(button.dataset.index), -1);
+      });
+
+      ui.powerButton.addEventListener("click", async () => {
+        try {
+          await ensureAudio();
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+
+      ui.playButton.addEventListener("click", async () => {
+        try {
+          await playTransport();
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+
+      ui.pauseButton.addEventListener("click", () => pauseTransport());
+      ui.stopButton.addEventListener("click", () => stopTransport());
+      ui.exportButton.addEventListener("click", async () => {
+        try {
+          await exportSequence();
+        } catch (error) {
+          console.error(error);
+          setExportStatus("export failed", false);
+          alert(error.message);
+        }
+      });
+      ui.randomButton.addEventListener("click", () => randomizePattern());
+      ui.fillButton.addEventListener("click", () => mirrorPattern());
+      ui.clearButton.addEventListener("click", () => clearPattern());
+    }
+
+    function init() {
+      buildSteps();
+      setupControls();
+      updateScaleChip();
+      setChipText(ui.audioStatusChip, "Audio", "sleeping", false);
+      setChipText(ui.transportStatusChip, "Transport", "stopped", false);
+      updateExportUi();
+    }
+
+    init();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
